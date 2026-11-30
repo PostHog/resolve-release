@@ -15,7 +15,7 @@ permissions:
   contents: read
 
 env:
-  HOG_VERSION: 0.3.0
+  HOG_VERSION: 1.0.0
 
 jobs:
   # A job without `permissions: id-token: write` fails, except on a pull request from a fork, where
@@ -95,13 +95,13 @@ jobs:
           ACTIONS_ID_TOKEN_REQUEST_TOKEN: not-a-token
         with:
           hog-version: v${{ env.HOG_VERSION }}
-          # Every archive of hog 0.3.0 the matrix installs, so the pin check passes on each of them.
+          # Every archive of hog 1.0.0 the matrix installs, so the pin check passes on each of them.
           hog-sha256: |
-            9dff37a41ec5bf947c190fc4760e95a051be9ea7744eb3d0f4a4e7be695674bc
-            35a0a6de2dfd476e2e594002fa7eb5b90d3b2a2ec578983075706df1c1b5b038
-            cb7caf2f18d5e9200ab840e8b07c3b4f5d98364a2ab0eac047500afd6d66c515
-            3180c2b064fe5d2b325964d70e0bef7e706411ef7fe137d979a68163adabc5da
-            e17bedaca87ef2d034a4c6a407d675f488a15171627f1482159b216f28c12096
+            e31e92bb57fcc0b1fc748c360e797b03e5f1fc1c15a2279f27fb5bb104cea232
+            7ceea519c3b6216ffe3ab7820ad3791e8b4ce03d8b16ce910c348578a6ce7849
+            1eff69004ea5ea375de4f594a826ac1412859fa7a4c2b9bcac38b926f623c60e
+            5c967034838c9da1754d283887517caea21866015af0dca0cb05e62e00f1b51d
+            093006cedb31049fdd40a0cb10d58ef4fa7c3f277e4d7d88c6fddd197564b63a
           project-id: '1'
 
       - name: Check that hog runs
@@ -110,8 +110,10 @@ jobs:
           TARGET: ${{ matrix.name }}
         run: |
           set -euo pipefail
+          # The resolve step fails at the token exchange, so its outputs are empty and hog is found where
+          # PostHog/setup-hog unpacks it.
           hog="$RUNNER_TEMP/hog-$HOG_VERSION/hog"
-          [ -f "$RUNNER_TEMP/hog-$HOG_VERSION/hog-$TARGET.tar.gz" ] || { echo "::error::The action didn't download the $TARGET archive"; ls "$RUNNER_TEMP/hog-$HOG_VERSION"; exit 1; }
+          [ -f "$RUNNER_TEMP/setup-hog/$HOG_VERSION/hog-$TARGET.tar.gz" ] || { echo "::error::The action didn't install the $TARGET archive"; ls -R "$RUNNER_TEMP/setup-hog"; exit 1; }
           [ "$("$hog" --version)" = "$HOG_VERSION" ] || { echo "::error::hog doesn't run or isn't $HOG_VERSION"; exit 1; }
 
       # A dry run of process needs no login, and fails with worker_missing when hog-worker isn't next to hog.

@@ -6,8 +6,8 @@ Give the ID to your app as the `POSTHOG_RELEASE_ID` environment variable.
 The SDK sends it as `$release_id` on every event, and error tracking uses it to link each exception to the release it came from.
 The Python SDK reads `POSTHOG_RELEASE_ID` from version 7.59.0.
 
-The action installs [hog](https://github.com/PostHog/posthog/tree/master/hog), the PostHog command line, at the version you pick, checks it against the `SHA256SUMS` of that version's GitHub release, and runs `hog error-tracking release`.
-The archive comes from releases.posthog.com, or from the GitHub release when that fails.
+The action installs [hog](https://posthog.com/cli), the PostHog command line, at the version you pick with [`PostHog/setup-hog`](https://github.com/PostHog/setup-hog), and runs `hog error-tracking release`.
+setup-hog checks the archive against the `SHA256SUMS` of that version's GitHub release, caches it, and puts hog on `PATH` for later steps.
 If a release with the same name and version already exists, for example because a source map upload created it, the action returns that release instead of creating a new one.
 
 hog logs in with the job's OIDC token, so no PostHog key is stored in GitHub.
@@ -20,7 +20,7 @@ The action does not need a checkout. With one, it reads the project and host fro
 
 | **Name**          | **Required** | **Description**                                                                                                                                                                                  |
 | ----------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `hog-version`     | Yes          | The hog version to install, such as `0.3.0`. Pin a version you tested, so a new hog release never changes a build on its own                                                                     |
+| `hog-version`     | Yes          | The hog version to install, such as `1.0.0`. Pin a version you tested, so a new hog release never changes a build on its own                                                                     |
 | `hog-sha256`      | No           | Checksums of the hog archives the action may install, from the version's `SHA256SUMS`, separated by spaces, commas or newlines. List one per runner type, so a matrix can pin all of them |
 | `project-id`      | No           | PostHog project ID. Defaults to `projectId` in `posthog.json`, then `HOG_PROJECT_ID`                                                                                                            |
 | `host`            | No           | PostHog host URL. Defaults to `host` in `posthog.json`, then `HOG_HOST`, then the US cloud. For the EU cloud, set `https://eu.posthog.com`                                                      |
@@ -63,7 +63,7 @@ jobs:
         id: release
         uses: PostHog/resolve-release@v2
         with:
-          hog-version: 0.3.0
+          hog-version: 1.0.0
           # Without a posthog.json that names them
           # project-id: ${{ vars.POSTHOG_PROJECT_ID }}
           # host: https://eu.posthog.com
@@ -99,7 +99,7 @@ To deploy anyway, let the step fail without failing the job, and cap how long it
   timeout-minutes: 5
   uses: PostHog/resolve-release@v2
   with:
-    hog-version: 0.3.0
+    hog-version: 1.0.0
 ```
 
 The `release-id` output is then empty, and an empty `POSTHOG_RELEASE_ID` is safe to pass on: the SDK treats it as unset.
@@ -137,7 +137,7 @@ jobs:
       - id: release
         uses: PostHog/resolve-release@v2
         with:
-          hog-version: 0.3.0
+          hog-version: 1.0.0
 
   build:
     needs: release
@@ -154,12 +154,12 @@ jobs:
 
 ## Upgrade from v1
 
-- Set `hog-version` to the hog version to install, such as `0.3.0`.
+- Set `hog-version` to the hog version to install, such as `1.0.0`.
 - Remove `api-key`. v2 uses the job's OIDC token instead: add `permissions: id-token: write` to the job, and run `hog ci setup --scope error_tracking:write` in the repository once. Then delete the PostHog key secret.
 - `project-id` is optional. Put `host` and `projectId` in `posthog.json`, or keep the inputs.
 
 ## Notes
 
 - Pull requests from forks get no OIDC token. On one, the action logs a warning, leaves every output empty, and passes. Any other job without a token fails, because it's missing `permissions: id-token: write`.
-- The action runs on Linux and macOS runners, on x64 or arm64, and in musl containers such as Alpine. It needs `bash`, `curl` and `jq`, which GitHub-hosted runners include. An Alpine container needs `apk add bash curl jq libstdc++ libgcc` first: the musl build of hog links the C++ runtime.
+- The action runs on Linux and macOS runners, on x64 or arm64, and in musl containers such as Alpine. It needs `bash`, `curl` and `jq`, which GitHub-hosted runners include. A job that gets no OIDC token installs no hog. An Alpine container needs `apk add bash curl jq libstdc++ libgcc` first: the musl build of hog links the C++ runtime.
 - Pin the action to a major version (`@v2`) to get fixes, or to a full version (`@v2.0.0`) to control updates yourself. `hog-sha256` pins the exact hog binary on top of `hog-version`.

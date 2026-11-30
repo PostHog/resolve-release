@@ -10,7 +10,7 @@ branding:
 
 inputs:
   hog-version:
-    description: "The hog version to install, such as 0.3.0. The action downloads it from releases.posthog.com, or the GitHub release when that fails, and checks it against the SHA256SUMS of the GitHub release"
+    description: "The hog version to install, such as 1.0.0. The action installs it with PostHog/setup-hog, which checks it against the SHA256SUMS of the GitHub release"
     required: true
   hog-sha256:
     description: "SHA-256 checksums of the hog archives the action may install, separated by spaces, commas or newlines, from the version's SHA256SUMS. List one per runner type the workflow uses. When set, the archive for the runner must be one of them, which pins the exact binary"
@@ -46,26 +46,40 @@ outputs:
     value: ${{ steps.resolve.outputs.release }}
   hog-path:
     description: "Path to the hog binary the action installed, so later steps can run it, for example to upload source maps. hog-worker, which hog needs for error tracking files, sits next to it. Empty when the action resolved nothing"
-    value: ${{ steps.resolve.outputs.hog-path }}
+    value: ${{ steps.hog.outputs.hog-path }}
   hog-worker-path:
     description: "Path to the hog-worker binary the action installed, in the same folder as hog-path. hog starts it on its own for error tracking files, so copy it along when you move hog. Empty when the action resolved nothing, or for hog 0.1.0, which has no hog-worker"
-    value: ${{ steps.resolve.outputs.hog-worker-path }}
+    value: ${{ steps.hog.outputs.hog-worker-path }}
 
 runs:
   using: "composite"
   steps:
-    - name: Resolve release
-      id: resolve
+    - name: Check for an OIDC token
+      id: oidc
       shell: bash
       env:
-        HOG_VERSION: ${{ inputs.hog-version }}
-        HOG_SHA256: ${{ inputs.hog-sha256 }}
+        FORK_PULL_REQUEST: ${{ github.event.pull_request.head.repo.fork || false }}
+      run: bash "$GITHUB_ACTION_PATH/resolve.sh" check-oidc
+
+    - name: Set up hog
+      id: hog
+      if: steps.oidc.outputs.available == 'true'
+      uses: PostHog/setup-hog@2ba71d7be6836a4140f4a16a3e98860c709f1986 # v1.0.0
+      with:
+        version: ${{ inputs.hog-version }}
+        sha256: ${{ inputs.hog-sha256 }}
+
+    - name: Resolve release
+      id: resolve
+      if: steps.oidc.outputs.available == 'true'
+      shell: bash
+      env:
+        HOG: ${{ steps.hog.outputs.hog-path }}
         INPUT_PROJECT_ID: ${{ inputs.project-id }}
         INPUT_HOST: ${{ inputs.host }}
         INPUT_RELEASE_NAME: ${{ inputs.release-name }}
         INPUT_RELEASE_VERSION: ${{ inputs.release-version }}
         INPUT_BUILD: ${{ inputs.build }}
-        FORK_PULL_REQUEST: ${{ github.event.pull_request.head.repo.fork || false }}
         # hog reads the branch, commit, and repository of the release from these variables, and
         # GITHUB_ACTIONS tells it to use the job's OIDC token. On a pull request, the default SHA is a
         # merge commit that exists in no branch, so the head commit and branch of the pull request

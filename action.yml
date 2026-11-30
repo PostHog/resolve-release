@@ -10,7 +10,7 @@ branding:
 
 inputs:
   hog-version:
-    description: "The hog version to install, such as 1.0.0. The action installs it with PostHog/setup-hog, which checks it against the SHA256SUMS of the GitHub release"
+    description: "The hog version to install with PostHog/setup-hog: an exact version such as 1.0.0, or 1 or 1.2 for the newest release in that line. setup-hog checks it against the SHA256SUMS of the GitHub release"
     required: true
   hog-sha256:
     description: "SHA-256 checksums of the hog archives the action may install, separated by spaces, commas or newlines, from the version's SHA256SUMS. List one per runner type the workflow uses. When set, the archive for the runner must be one of them, which pins the exact binary"
@@ -59,7 +59,7 @@ runs:
       shell: bash
       env:
         FORK_PULL_REQUEST: ${{ github.event.pull_request.head.repo.fork || false }}
-      run: bash "$GITHUB_ACTION_PATH/resolve.sh" check-oidc
+      run: bash "$GITHUB_ACTION_PATH/check-oidc.sh"
 
     - name: Set up hog
       id: hog

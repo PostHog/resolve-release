@@ -20,7 +20,7 @@ The action does not need a checkout. With one, it reads the project and host fro
 
 | **Name**          | **Required** | **Description**                                                                                                                                                                                  |
 | ----------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `hog-version`     | Yes          | The hog version to install, such as `1.0.0`. Pin a version you tested, so a new hog release never changes a build on its own                                                                     |
+| `hog-version`     | Yes          | The hog version to install, such as `1.0.0`, or `1` for the newest 1.x. Pin a version you tested, so a new hog release never changes a build on its own                                                                     |
 | `hog-sha256`      | No           | Checksums of the hog archives the action may install, from the version's `SHA256SUMS`, separated by spaces, commas or newlines. List one per runner type, so a matrix can pin all of them |
 | `project-id`      | No           | PostHog project ID. Defaults to `projectId` in `posthog.json`, then `HOG_PROJECT_ID`                                                                                                            |
 | `host`            | No           | PostHog host URL. Defaults to `host` in `posthog.json`, then `HOG_HOST`, then the US cloud. For the EU cloud, set `https://eu.posthog.com`                                                      |
@@ -106,16 +106,15 @@ The `release-id` output is then empty, and an empty `POSTHOG_RELEASE_ID` is safe
 
 ### Upload source maps with the same hog
 
-Later steps can run the hog the action installed. From hog 0.2.0, hog reads and writes the build files in `hog-worker`, which the action installs next to it, so leave the two in the same folder.
+Later steps can run the hog the action installed, which is on `PATH`.
 Name the release with the action's outputs, because a later step doesn't get the commit and branch the action resolved, which differ on a pull request:
 
 ```yaml
 - name: Upload source maps
   env:
-    HOG: ${{ steps.release.outputs.hog-path }}
     RELEASE_NAME: ${{ steps.release.outputs.release-name }}
     RELEASE_VERSION: ${{ steps.release.outputs.release-version }}
-  run: '"$HOG" error-tracking process dist --release-name "$RELEASE_NAME" --release-version "$RELEASE_VERSION"'
+  run: 'hog error-tracking process dist --release-name "$RELEASE_NAME" --release-version "$RELEASE_VERSION"'
 ```
 
 ### Use one release in several jobs
@@ -161,5 +160,5 @@ jobs:
 ## Notes
 
 - Pull requests from forks get no OIDC token. On one, the action logs a warning, leaves every output empty, and passes. Any other job without a token fails, because it's missing `permissions: id-token: write`.
-- The action runs on Linux and macOS runners, on x64 or arm64, and in musl containers such as Alpine. It needs `bash`, `curl` and `jq`, which GitHub-hosted runners include. A job that gets no OIDC token installs no hog. An Alpine container needs `apk add bash curl jq libstdc++ libgcc` first: the musl build of hog links the C++ runtime.
+- The action runs where [`PostHog/setup-hog`](https://github.com/PostHog/setup-hog#notes) runs, and also needs `jq`, which GitHub-hosted runners include. An Alpine container needs `apk add bash curl jq libstdc++ libgcc` first. A job that gets no OIDC token installs no hog.
 - Pin the action to a major version (`@v2`) to get fixes, or to a full version (`@v2.0.0`) to control updates yourself. `hog-sha256` pins the exact hog binary on top of `hog-version`.

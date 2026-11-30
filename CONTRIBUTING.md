@@ -24,4 +24,4 @@ The job that resolves a real release logs in with its OIDC token, so the reposit
 
 Without the variable, the job is skipped and the run shows a notice.
 
-To run the script outside GitHub Actions, set the variables that `action.yml` passes to it, plus `RUNNER_OS`, `RUNNER_TEMP`, `GITHUB_OUTPUT`, and the job's `ACTIONS_ID_TOKEN_REQUEST_URL` and `ACTIONS_ID_TOKEN_REQUEST_TOKEN`, then run `bash resolve.sh`.
+To run the script outside GitHub Actions, set the variables that `action.yml` passes to it, plus `RUNNER_OS`, `RUNNER_TEMP`, `GITHUB_OUTPUT`, and the job's `ACTIONS_ID_TOKEN_REQUEST_URL` and `ACTIONS_ID_TOKEN_REQUEST_TOKEN`, then run `bash check-oidc.sh` and, with `HOG` set to a hog binary, `bash resolve.sh`.

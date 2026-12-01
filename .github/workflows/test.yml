@@ -15,7 +15,7 @@ permissions:
   contents: read
 
 env:
-  HOG_VERSION: 0.3.0
+  HOG_VERSION: 1.0.0
 
 jobs:
   # A job without `permissions: id-token: write` fails, except on a pull request from a fork, where
@@ -59,18 +59,15 @@ jobs:
   # Installs hog on each runner type. A token request URL that refuses connections lets the action get
   # past the OIDC check, then hog fails at the exchange, after the download and checksum ran.
   install:
-    name: Install hog (${{ matrix.name }}${{ matrix.musl-loader && ', musl loader present' || '' }})
+    # PostHog/setup-hog tests every runner type. These two check that this action passes the pin
+    # through, and that resolve.sh runs on a glibc runner and in a musl container.
+    name: Install hog (${{ matrix.name }})
     strategy:
       fail-fast: false
       matrix:
         include:
           - { name: linux-x64, os: ubuntu-24.04 }
-          - { name: linux-arm64, os: ubuntu-24.04-arm }
-          - { name: darwin-arm64, os: macos-15 }
-          - { name: darwin-x64, os: macos-15-intel }
           - { name: linux-x64-musl, os: ubuntu-24.04, container: 'alpine:3.21' }
-          # A glibc runner with the musl loader installed still needs the glibc archive.
-          - { name: linux-x64, os: ubuntu-24.04, musl-loader: true }
     runs-on: ${{ matrix.os }}
     container: ${{ matrix.container }}
     timeout-minutes: 5
@@ -78,10 +75,6 @@ jobs:
       - name: Install bash, curl, jq and the C++ runtime hog needs
         if: matrix.container != ''
         run: apk add --no-cache bash curl jq libstdc++ libgcc
-
-      - name: Install the musl loader
-        if: matrix.musl-loader
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq musl
 
       - name: Checkout
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
@@ -95,36 +88,29 @@ jobs:
           ACTIONS_ID_TOKEN_REQUEST_TOKEN: not-a-token
         with:
           hog-version: v${{ env.HOG_VERSION }}
-          # Every archive of hog 0.3.0 the matrix installs, so the pin check passes on each of them.
+          # The two archives of hog 1.0.0 the matrix installs, so the pin check passes on each of them.
           hog-sha256: |
-            9dff37a41ec5bf947c190fc4760e95a051be9ea7744eb3d0f4a4e7be695674bc
-            35a0a6de2dfd476e2e594002fa7eb5b90d3b2a2ec578983075706df1c1b5b038
-            cb7caf2f18d5e9200ab840e8b07c3b4f5d98364a2ab0eac047500afd6d66c515
-            3180c2b064fe5d2b325964d70e0bef7e706411ef7fe137d979a68163adabc5da
-            e17bedaca87ef2d034a4c6a407d675f488a15171627f1482159b216f28c12096
+            e31e92bb57fcc0b1fc748c360e797b03e5f1fc1c15a2279f27fb5bb104cea232
+            093006cedb31049fdd40a0cb10d58ef4fa7c3f277e4d7d88c6fddd197564b63a
           project-id: '1'
 
+      # PostHog/setup-hog puts hog on PATH, even though the resolve step then fails at the token exchange.
       - name: Check that hog runs
         shell: bash
-        env:
-          TARGET: ${{ matrix.name }}
         run: |
           set -euo pipefail
-          hog="$RUNNER_TEMP/hog-$HOG_VERSION/hog"
-          [ -f "$RUNNER_TEMP/hog-$HOG_VERSION/hog-$TARGET.tar.gz" ] || { echo "::error::The action didn't download the $TARGET archive"; ls "$RUNNER_TEMP/hog-$HOG_VERSION"; exit 1; }
-          [ "$("$hog" --version)" = "$HOG_VERSION" ] || { echo "::error::hog doesn't run or isn't $HOG_VERSION"; exit 1; }
+          [ "$(hog --version)" = "$HOG_VERSION" ] || { echo "::error::hog doesn't run or isn't $HOG_VERSION"; exit 1; }
 
       # A dry run of process needs no login, and fails with worker_missing when hog-worker isn't next to hog.
       - name: Check that hog starts hog-worker
         shell: bash
         run: |
           set -euo pipefail
-          hog="$RUNNER_TEMP/hog-$HOG_VERSION/hog"
           dist="$RUNNER_TEMP/dist"
           mkdir -p "$dist"
           printf 'console.log(1);\n//# sourceMappingURL=app.js.map\n' >"$dist/app.js"
           printf '{"version":3,"sources":["app.ts"],"names":[],"mappings":"AAAA"}' >"$dist/app.js.map"
-          result=$(HOG_NO_UPDATE_CHECK=1 "$hog" error-tracking process "$dist" --dry-run -o json)
+          result=$(hog error-tracking process "$dist" --dry-run -o json)
           jq -e '.symbolSets | length == 1' <<<"$result" >/dev/null || { echo "::error::hog planned no symbol set: $result"; exit 1; }
 
   # Pull requests from forks get no OIDC token, and PostHog trusts only this repository, so the job

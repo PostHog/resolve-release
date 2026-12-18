@@ -63,7 +63,7 @@ jobs:
         id: release
         uses: PostHog/resolve-release@v2
         with:
-          hog-version: 1.0.0
+          hog-version: 1.3.3
           # Without a posthog.json that names them
           # project-id: ${{ vars.POSTHOG_PROJECT_ID }}
           # host: https://eu.posthog.com
@@ -99,7 +99,7 @@ To deploy anyway, let the step fail without failing the job, and cap how long it
   timeout-minutes: 5
   uses: PostHog/resolve-release@v2
   with:
-    hog-version: 1.0.0
+    hog-version: 1.3.3
 ```
 
 The `release-id` output is then empty, and an empty `POSTHOG_RELEASE_ID` is safe to pass on: the SDK treats it as unset.
@@ -136,7 +136,7 @@ jobs:
       - id: release
         uses: PostHog/resolve-release@v2
         with:
-          hog-version: 1.0.0
+          hog-version: 1.3.3
 
   build:
     needs: release
